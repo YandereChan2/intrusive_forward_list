@@ -239,17 +239,29 @@ basic_intrusive_forward_list cut_after(iterator pos) noexcept;
 ```C++
 basic_intrusive_forward_list replace_tail_after(iterator pos, basic_intrusive_forward_list& other) noexcept;
 basic_intrusive_forward_list replace_tail_after(iterator pos, basic_intrusive_forward_list&& other) noexcept;
+basic_intrusive_forward_list replace_tail_after(iterator pos, basic_intrusive_forward_list& other, iterator it) noexcept;
 ```
 
-等价于先 `auto tail = cut_after(pos);` 再 `splice_after(pos, other);`，最后返回
-`tail`：`pos` 后面的旧节点进入返回值，`other` 的所有节点接到 `pos` 后面，`other`
-变为空链。
+前两个重载等价于先 `auto tail = cut_after(pos);` 再 `splice_after(pos, other);`，
+最后返回 `tail`：`pos` 后面的旧节点进入返回值，`other` 的所有节点接到 `pos` 后面，
+`other` 变为空链。
 
 - `pos == before_begin()` 时，`*this` 的整条链被换掉；
 - `pos` 是尾节点时，返回空链，`other` 直接接到尾部；
 - `other` 为空时，只做裁剪；
 - `other` 必须是与 `*this` 不同的链表。`other == *this` 是未定义行为（实现不会
   形成环，但也不会把 `*this` 的前缀接到自己后面）。
+- 常数时间；不分配内存。
+
+第三个重载只搬移 `other` 中 `it` **后面的部分**：先 `cut_after(pos)` 拆下 `*this`
+的旧尾段，再从 `other` 中 `cut_after(it)` 拆下后缀并接到 `pos` 后面。`other` 保留
+`it` 及其前缀，返回值仍是 `*this` 的旧尾段。
+
+- `it == other.before_begin()` 时等价于整链版本，`other` 变空；
+- `it` 是 `other` 的尾节点时没有节点可搬，等价于只做 `cut_after(pos)`；
+- `other` 为空时同样只做裁剪；
+- `pos` 必须属于 `*this`，`it` 必须属于 `other`；`other == *this` 是未定义行为
+  （实现退化为只做 `cut_after(pos)`）。
 - 常数时间；不分配内存。
 
 ```C++
@@ -264,6 +276,20 @@ auto cut = l.replace_tail_after(pos, other);
 // l     == [1, 2, 7, 8]
 // cut   == [3, 4]
 // other 为空
+```
+
+```C++
+list a;          // 假设已有 [1, 2, 3, 4]
+list b;          // 假设已有 [7, 8, 9]
+auto p = a.begin();
+++p;             // 指向 2
+auto i = b.begin();
+++i;             // 指向 8
+
+auto old = a.replace_tail_after(p, b, i);
+// a   == [1, 2, 9]
+// old == [3, 4]
+// b   == [7, 8]
 ```
 
 ## 操作
@@ -361,7 +387,7 @@ friend void swap(basic_intrusive_forward_list& a, basic_intrusive_forward_list& 
 |`sort(comp)`|同形（节点比较器）|
 |`reverse()`|同形|
 |`splice_after(...)`|同形（节点级）|
-|`cut_after(pos)` / `replace_tail_after(pos, other)`|本类扩展：把尾段拆到返回链表 / 用 `other` 替换尾段|
+|`cut_after(pos)` / `replace_tail_after(pos, other[, it])`|本类扩展：把尾段拆到返回链表 / 用 `other`（的 `it` 之后部分）替换尾段|
 |`front` / `empty` / 迭代器|同形|
 |`assign` / `resize` / 带 count/range 的构造 / `insert_after(count, value)`|不提供：侵入式链表不拥有元素，不能凭空构造|
 |`max_size` / `get_allocator`|不提供：链表不分配内存|
@@ -504,6 +530,7 @@ l.erase_after(l.before_begin(), [](list::node_type& n)
 - `splice_after` 整链 / 单点 / 范围 / 自拼接；
 - `cut_after` 在表头 / 中间 / 尾节点 / 空链上的裁剪；
 - `replace_tail_after` 的左值 / 右值 `other`、空 `other`、表头 / 尾节点位置；
+- `replace_tail_after(pos, other, it)` 的中间 / `before_begin` / 尾节点 `it` 与空 `other`；
 - 移动构造 / 移动赋值，以及移动后源链表为空、目标原有节点脱管；
 - `merge` 稳定性、`sort` 稳定性与比较器抛异常、`reverse` 的迭代器稳定性；
 - 链表析构后节点脱管；

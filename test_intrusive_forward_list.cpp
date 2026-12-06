@@ -1097,6 +1097,206 @@ static void test_replace_tail_after()
     }
 }
 
+static void test_replace_tail_after_iter()
+{
+    {
+        // 用 other 中 it 后面的中段替换 l 中 pos 后面的尾段
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        node c(3, 3);
+        node d(4, 4);
+        node x(7, 7);
+        node y(8, 8);
+        node z(9, 9);
+        node w(10, 10);
+        l.push_front(d);
+        l.push_front(c);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2, 3, 4]
+        other.push_front(w);
+        other.push_front(z);
+        other.push_front(y);
+        other.push_front(x);                      // [7, 8, 9, 10]
+
+        auto pos = l.begin();
+        ++pos;                                    // 指向 2
+        auto it = other.begin();
+        ++it;                                     // 指向 8
+        auto cut = l.replace_tail_after(pos, other, it);
+        assert((values(l) == std::vector<int>{1, 2, 9, 10}));
+        assert((values(cut) == std::vector<int>{3, 4}));
+        assert((values(other) == std::vector<int>{7, 8}));
+        assert(!z.is_released() && !w.is_released());   // 已移到 l
+        assert(!c.is_released() && !d.is_released());   // 在 cut 中
+        assert(!x.is_released() && !y.is_released());   // 留在 other
+        check_tail(l);
+        check_tail(cut);
+        check_tail(other);
+
+        cut.clear();
+        l.clear();
+        other.clear();
+        assert(a.is_released() && b.is_released() && c.is_released() && d.is_released()
+            && x.is_released() && y.is_released() && z.is_released() && w.is_released());
+    }
+
+    {
+        // it 是 before_begin：搬走 other 的全部节点
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        node c(3, 3);
+        node d(4, 4);
+        node x(7, 7);
+        node y(8, 8);
+        l.push_front(d);
+        l.push_front(c);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2, 3, 4]
+        other.push_front(y);
+        other.push_front(x);                      // [7, 8]
+
+        auto pos = l.begin();
+        ++pos;                                    // 指向 2
+        auto cut = l.replace_tail_after(pos, other, other.before_begin());
+        assert((values(l) == std::vector<int>{1, 2, 7, 8}));
+        assert((values(cut) == std::vector<int>{3, 4}));
+        assert(other.empty());
+        check_tail(l);
+        check_tail(cut);
+
+        cut.clear();
+        l.clear();
+        assert(a.is_released() && b.is_released() && c.is_released() && d.is_released()
+            && x.is_released() && y.is_released());
+    }
+
+    {
+        // it 是 other 的尾节点：没有节点可搬，等价于只裁剪
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        node c(3, 3);
+        node d(4, 4);
+        node x(7, 7);
+        node y(8, 8);
+        l.push_front(d);
+        l.push_front(c);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2, 3, 4]
+        other.push_front(y);
+        other.push_front(x);                      // [7, 8]
+
+        auto pos = l.begin();
+        ++pos;                                    // 指向 2
+        auto it = other.begin();
+        ++it;                                     // 指向 8（other 尾节点）
+        auto cut = l.replace_tail_after(pos, other, it);
+        assert((values(l) == std::vector<int>{1, 2}));
+        assert((values(cut) == std::vector<int>{3, 4}));
+        assert((values(other) == std::vector<int>{7, 8}));
+        check_tail(l);
+        check_tail(cut);
+        check_tail(other);
+
+        cut.clear();
+        l.clear();
+        other.clear();
+        assert(a.is_released() && b.is_released() && c.is_released() && d.is_released()
+            && x.is_released() && y.is_released());
+    }
+
+    {
+        // other 为空：只裁剪
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        node c(3, 3);
+        l.push_front(c);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2, 3]
+        auto pos = l.begin();
+        ++pos;                                    // 指向 2
+        auto cut = l.replace_tail_after(pos, other, other.before_begin());
+        assert((values(l) == std::vector<int>{1, 2}));
+        assert((values(cut) == std::vector<int>{3}));
+        assert(other.empty());
+        check_tail(l);
+        check_tail(cut);
+
+        cut.clear();
+        l.clear();
+        assert(a.is_released() && b.is_released() && c.is_released());
+    }
+
+    {
+        // pos 是 before_begin：整条链被 other 的尾段替换
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        node x(7, 7);
+        node y(8, 8);
+        node z(9, 9);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2]
+        other.push_front(z);
+        other.push_front(y);
+        other.push_front(x);                      // [7, 8, 9]
+        auto it = other.begin();
+        ++it;                                     // 指向 8
+        auto cut = l.replace_tail_after(l.before_begin(), other, it);
+        assert((values(l) == std::vector<int>{9}));
+        assert((values(cut) == std::vector<int>{1, 2}));
+        assert((values(other) == std::vector<int>{7, 8}));
+        check_tail(l);
+        check_tail(cut);
+        check_tail(other);
+
+        cut.clear();
+        l.clear();
+        other.clear();
+        assert(a.is_released() && b.is_released() && x.is_released()
+            && y.is_released() && z.is_released());
+    }
+
+    {
+        // pos 是尾节点：直接接上 other 的尾段
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        node x(7, 7);
+        node y(8, 8);
+        node z(9, 9);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2]
+        other.push_front(z);
+        other.push_front(y);
+        other.push_front(x);                      // [7, 8, 9]
+        auto pos = l.begin();
+        ++pos;                                    // 指向 2（尾节点）
+        auto it = other.begin();
+        ++it;                                     // 指向 8
+        auto cut = l.replace_tail_after(pos, other, it);
+        assert((values(l) == std::vector<int>{1, 2, 9}));
+        assert(cut.empty());
+        assert((values(other) == std::vector<int>{7, 8}));
+        check_tail(l);
+        check_tail(other);
+
+        l.clear();
+        other.clear();
+        assert(a.is_released() && b.is_released() && x.is_released()
+            && y.is_released() && z.is_released());
+    }
+}
+
 static void test_move()
 {
     static_assert(std::is_move_constructible_v<list>);
@@ -1202,6 +1402,7 @@ int main()
     test_splice();
     test_cut_replace();
     test_replace_tail_after();
+    test_replace_tail_after_iter();
     test_move();
     test_reverse_swap();
     test_fancy();

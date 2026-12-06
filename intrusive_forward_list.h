@@ -615,6 +615,26 @@ namespace Yc
             return replace_tail_after(pos, other);
         }
 
+        // 先做 cut_after(pos)，再把 other 中 it 后面的所有节点接到 pos 后面；
+        // other 保留 it 及其前缀，返回被拆下来的旧尾段。
+        // pos 必须属于 *this，it 必须属于 other；other 不能是 *this。
+        // other == *this 时退化为只做 cut_after(pos)。
+        basic_intrusive_forward_list replace_tail_after(iterator pos, basic_intrusive_forward_list& other, iterator it)noexcept
+        {
+            if (pos.base() == node_ptr{})
+            {
+                return basic_intrusive_forward_list{};
+            }
+            if (&other == this)
+            {
+                return cut_after(pos);
+            }
+            basic_intrusive_forward_list tail = cut_after(pos);
+            basic_intrusive_forward_list suffix = other.cut_after(it);
+            splice_after(pos, suffix);
+            return tail;
+        }
+
         // ---------------- 操作 ----------------
         // 按谓词删除节点：先脱管，再交给 del。返回实际删除的数量。
         // pred 接收 const node_type&，del 接收脱管后的 node_type&。
