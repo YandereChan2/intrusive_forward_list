@@ -893,6 +893,173 @@ static void test_fancy()
     assert(x.is_released());
 }
 
+static void test_cross_after()
+{
+    {
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        node c(3, 3);
+        node d(4, 4);
+        node x(7, 7);
+        node y(8, 8);
+        node z(9, 9);
+        node w(10, 10);
+        l.push_front(d);
+        l.push_front(c);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2, 3, 4]
+        other.push_front(w);
+        other.push_front(z);
+        other.push_front(y);
+        other.push_front(x);                      // [7, 8, 9, 10]
+
+        auto pos = l.begin();
+        ++pos;                                    // 指向 2
+        auto other_pos = other.begin();
+        ++other_pos;                              // 指向 8
+        l.cross_after(pos, other, other_pos);
+        assert((values(l) == std::vector<int>{1, 2, 9, 10}));
+        assert((values(other) == std::vector<int>{7, 8, 3, 4}));
+        assert(!a.is_released() && !b.is_released() && !c.is_released() && !d.is_released());
+        assert(!x.is_released() && !y.is_released() && !z.is_released() && !w.is_released());
+        check_tail(l);
+        check_tail(other);
+
+        l.clear();
+        other.clear();
+        assert(a.is_released() && b.is_released() && c.is_released() && d.is_released()
+            && x.is_released() && y.is_released() && z.is_released() && w.is_released());
+    }
+
+    {
+        // pos 是尾节点：把 other 的后缀接到 l 尾部
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        node x(7, 7);
+        node y(8, 8);
+        node z(9, 9);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2]
+        other.push_front(z);
+        other.push_front(y);
+        other.push_front(x);                      // [7, 8, 9]
+
+        auto pos = l.begin();
+        ++pos;                                    // 指向 2（尾节点）
+        auto other_pos = other.begin();
+        ++other_pos;                              // 指向 8
+        l.cross_after(pos, other, other_pos);
+        assert((values(l) == std::vector<int>{1, 2, 9}));
+        assert((values(other) == std::vector<int>{7, 8}));
+        check_tail(l);
+        check_tail(other);
+
+        l.clear();
+        other.clear();
+        assert(a.is_released() && b.is_released()
+            && x.is_released() && y.is_released() && z.is_released());
+    }
+
+    {
+        // other_pos 是尾节点：把 l 的后缀接到 other 尾部
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        node c(3, 3);
+        node x(7, 7);
+        node y(8, 8);
+        l.push_front(c);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2, 3]
+        other.push_front(y);
+        other.push_front(x);                      // [7, 8]
+
+        auto pos = l.begin();
+        ++pos;                                    // 指向 2
+        auto other_pos = other.begin();
+        ++other_pos;                              // 指向 8（尾节点）
+        l.cross_after(pos, other, other_pos);
+        assert((values(l) == std::vector<int>{1, 2}));
+        assert((values(other) == std::vector<int>{7, 8, 3}));
+        check_tail(l);
+        check_tail(other);
+
+        l.clear();
+        other.clear();
+        assert(a.is_released() && b.is_released() && c.is_released()
+            && x.is_released() && y.is_released());
+    }
+
+    {
+        // 两个 before_begin：交换整条链
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        node x(7, 7);
+        node y(8, 8);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2]
+        other.push_front(y);
+        other.push_front(x);                      // [7, 8]
+
+        l.cross_after(l.before_begin(), other, other.before_begin());
+        assert((values(l) == std::vector<int>{7, 8}));
+        assert((values(other) == std::vector<int>{1, 2}));
+        check_tail(l);
+        check_tail(other);
+
+        l.clear();
+        other.clear();
+        assert(a.is_released() && b.is_released() && x.is_released() && y.is_released());
+    }
+
+    {
+        // other 为空：把 l 的后缀交给 other
+        list l;
+        list other;
+        node a(1, 1);
+        node b(2, 2);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2]
+
+        l.cross_after(l.begin(), other, other.before_begin());
+        assert((values(l) == std::vector<int>{1}));
+        assert((values(other) == std::vector<int>{2}));
+        check_tail(l);
+        check_tail(other);
+
+        l.clear();
+        other.clear();
+        assert(a.is_released() && b.is_released());
+    }
+
+    {
+        // other == *this：防御性无操作
+        list l;
+        node a(1, 1);
+        node b(2, 2);
+        node c(3, 3);
+        l.push_front(c);
+        l.push_front(b);
+        l.push_front(a);                          // [1, 2, 3]
+        auto pos = l.begin();
+        auto other_pos = l.begin();
+        ++other_pos;
+        ++other_pos;                              // 指向 3
+        l.cross_after(pos, l, other_pos);
+        assert((values(l) == std::vector<int>{1, 2, 3}));
+        check_tail(l);
+        l.clear();
+        assert(a.is_released() && b.is_released() && c.is_released());
+    }
+}
+
 static void test_cut_replace()
 {
     {
@@ -1400,6 +1567,7 @@ int main()
     test_sort();
     test_merge();
     test_splice();
+    test_cross_after();
     test_cut_replace();
     test_replace_tail_after();
     test_replace_tail_after_iter();

@@ -12,7 +12,8 @@
 - 删除接口提供“只脱管”和“脱管 + 调用删除器”两种形式。
 - 支持缀饰指针（fancy pointer）：通过 `pointer_traits<vptr>::rebind` 使用节点指针。
 - 扩展：`cut_after(pos)` / `replace_tail_after(pos, other[, it])` 用来拆下尾段、
-  以及用另一条链（的 `it` 之后部分）替换尾段。
+  以及用另一条链（的 `it` 之后部分）替换尾段；`cross_after(pos, other, other_pos)`
+  交换两个位置的后继。
 - header-only，要求 C++20 或更高。
 
 ## 文件

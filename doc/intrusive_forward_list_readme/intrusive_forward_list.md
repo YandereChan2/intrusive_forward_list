@@ -215,6 +215,33 @@ void splice_after(iterator pos, basic_intrusive_forward_list&& other, iterator f
   再接到 `pos` 原来的后继上；复杂度为 `O(m)`（`m` 为 `other` 的大小）。`pos` 是尾节点
   （包括空链的 `before_begin()`）时是 `O(1)`。
 
+### `cross_after`
+
+```C++
+void cross_after(iterator pos, basic_intrusive_forward_list& other, iterator other_pos) noexcept;
+```
+
+交换 `pos` 和 `other_pos` 的后继：`pos` 后面接上 `other_pos` 原来的后缀，
+`other_pos` 后面接上 `pos` 原来的后缀。节点保持纳管，不脱管、不销毁、不分配内存。
+
+- `pos` 必须属于 `*this`，`other_pos` 必须属于 `other`；两者都不能是 `end()`。
+- `other` 必须与 `*this` 不同；`other == *this` 是未定义行为（实现为无操作，避免成环）。
+- 任一位置是尾节点时，交换后该链的后继变为空，另一条链接收原来的后缀。
+- 常数时间。
+
+```C++
+list a;          // 假设已有 [1, 2, 3, 4]
+list b;          // 假设已有 [7, 8, 9, 10]
+auto p = a.begin();
+++p;             // 指向 2
+auto q = b.begin();
+++q;             // 指向 8
+
+a.cross_after(p, b, q);
+// a == [1, 2, 9, 10]
+// b == [7, 8, 3, 4]
+```
+
 ## 裁剪与替换尾段
 
 这是本类相对 `std::forward_list` 的扩展。
@@ -387,6 +414,7 @@ friend void swap(basic_intrusive_forward_list& a, basic_intrusive_forward_list& 
 |`sort(comp)`|同形（节点比较器）|
 |`reverse()`|同形|
 |`splice_after(...)`|同形（节点级）|
+|`cross_after(pos, other, other_pos)`|本类扩展：交换两个位置的后继|
 |`cut_after(pos)` / `replace_tail_after(pos, other[, it])`|本类扩展：把尾段拆到返回链表 / 用 `other`（的 `it` 之后部分）替换尾段|
 |`front` / `empty` / 迭代器|同形|
 |`assign` / `resize` / 带 count/range 的构造 / `insert_after(count, value)`|不提供：侵入式链表不拥有元素，不能凭空构造|
@@ -405,7 +433,7 @@ friend void swap(basic_intrusive_forward_list& a, basic_intrusive_forward_list& 
 |`insert_after` / `push_front` / `erase_after`（单点）/ `pop_front` / `front` / `empty` / 迭代器|常数|
 |`erase_after`（范围）/ `splice_after`（范围）|与范围长度成线性|
 |`splice_after`（整链）|`O(m)`；`pos` 是尾节点时为常数（`m` 为 `other` 大小）|
-|`cut_after` / `replace_tail_after` / `swap`|常数|
+|`cut_after` / `replace_tail_after` / `cross_after` / `swap`|常数|
 |移动构造|常数|
 |移动赋值|`O(n)`（先脱管目标原有节点）|
 |`clear` / `reverse` / `remove_if` / `unique`|`O(n)`|
@@ -414,7 +442,7 @@ friend void swap(basic_intrusive_forward_list& a, basic_intrusive_forward_list& 
 
 ## 异常
 
-- 插入 / 单点脱管 / 拼接 / `cut_after` / `replace_tail_after` / 逆序 / `swap` /
+- 插入 / 单点脱管 / 拼接 / `cross_after` / `cut_after` / `replace_tail_after` / 逆序 / `swap` /
   移动只改指针，不分配；这些操作标记为 `noexcept`（因此缀饰指针的赋值也应当不抛异常）。
 - `pred` / 比较器抛异常：链表保持完整，节点不会丢失；`sort` 会把局部链表中的
   节点全部拼回 `*this`。
@@ -528,6 +556,7 @@ l.erase_after(l.before_begin(), [](list::node_type& n)
 - `insert_after` / `push_front`、`erase_after` 单点 / 范围、`pop_front`、`clear`；
 - 删除器协议、`remove_if` / `unique` 有无删除器；
 - `splice_after` 整链 / 单点 / 范围 / 自拼接；
+- `cross_after` 的两条链中间 / 尾节点 / `before_begin` / 空链场景；
 - `cut_after` 在表头 / 中间 / 尾节点 / 空链上的裁剪；
 - `replace_tail_after` 的左值 / 右值 `other`、空 `other`、表头 / 尾节点位置；
 - `replace_tail_after(pos, other, it)` 的中间 / `before_begin` / 尾节点 `it` 与空 `other`；

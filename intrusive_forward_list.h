@@ -579,6 +579,29 @@ namespace Yc
             splice_after(pos, other, first, last);
         }
 
+        // 交换 pos 和 other_pos 的后继（也就是交换两条链从这两个位置之后开始的
+        // 尾段）。节点保持纳管，不脱管、不销毁、不分配内存。
+        // pos 必须属于 *this，other_pos 必须属于 other；两者都不能是 end()。
+        // other 必须是与 *this 不同的链表；other == *this 是未定义行为
+        //（实现为无操作，避免形成环）。
+        void cross_after(iterator pos, basic_intrusive_forward_list& other, iterator other_pos)noexcept
+        {
+            if (&other == this)
+            {
+                return;
+            }
+            node_ptr a = pos.base();
+            node_ptr b = other_pos.base();
+            if (a == node_ptr{} || b == node_ptr{})
+            {
+                return;
+            }
+            node_ptr a_next = a->next;
+            node_ptr b_next = b->next;
+            a->next = b_next;
+            b->next = a_next;
+        }
+
         // ---------------- 裁剪 / 替换尾段 ----------------
         // 把 pos 后面的所有节点拆下来，交给返回的链表；pos 成为 *this 的尾节点
         //（pos 是 before_begin() 时 *this 变空）。被拆下的节点仍然纳管，只是改由
